@@ -61,7 +61,7 @@ fun BankDetailScreen(
             if (state.bankQuestions.any { it.subjects.isEmpty() }) listOf("Sem tema") else emptyList()
     }
     val correctCount = remember(state.bankAnswers) { state.bankAnswers.values.count { it.correct } }
-    val wrongCount = remember(state.bankAnswers) { state.bankAnswers.values.count { !it.correct } }
+    val wrongCount = remember(state.bankAnswers) { state.bankAnswers.values.count { !it.correct && !it.partial } }
 
     val pageSize = state.bankBrowserPageSize
     val totalPages = if (filteredCandidates.isEmpty()) 1 else ceil(filteredCandidates.size / pageSize.toDouble()).toInt()

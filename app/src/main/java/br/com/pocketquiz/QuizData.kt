@@ -9,6 +9,14 @@ import org.json.JSONObject
 import java.util.Base64
 import java.util.UUID
 
+enum class EssayGrade(val code: Int, val label: String) {
+    CORRECT(-2, "Correta"), PARTIAL(-3, "Parcialmente correta"), INCORRECT(-4, "Incorreta");
+
+    companion object {
+        fun fromCode(code: Int?) = entries.find { it.code == code }
+    }
+}
+
 data class QuizQuestion(
     val number: Int,
     val title: String,
@@ -19,7 +27,14 @@ data class QuizQuestion(
     val images: List<String>,
     val id: String = QuestionIdentity.forContent(title, options),
     val annulled: Boolean = false,
+    val essayKey: String? = null,
 ) {
+    fun acceptsSelection(selected: Int): Boolean = !annulled &&
+        (if (essayKey != null) EssayGrade.fromCode(selected) != null else selected in options.indices)
+
+    fun isCorrect(selected: Int?): Boolean = !annulled &&
+        selected == (if (essayKey != null) EssayGrade.CORRECT.code else answer)
+
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
         put("anulada", annulled)
@@ -28,6 +43,7 @@ data class QuizQuestion(
         put("temas", JSONArray(subjects))
         put("opcoes", JSONArray(options))
         put("gabarito", answer)
+        if (essayKey != null) put("espelho", essayKey)
         put("comentario", explanation)
         put("imagens", JSONArray(images))
     }
@@ -38,9 +54,9 @@ data class QuizQuestion(
         put("numero", number)
         put("pergunta", title)
         put("temas", JSONArray(subjects))
-        put("tipo", "objetiva")
+        put("tipo", if (essayKey != null) "discursiva" else "objetiva")
         put("opcoes", JSONArray(options))
-        put("gabarito", if (annulled) "ANULADA" else "Opção ${'A' + answer}")
+        put("gabarito", if (annulled) "ANULADA" else essayKey ?: "Opção ${'A' + answer}")
         if (explanation.isNotBlank()) put("comentario", explanation)
         if (images.isNotEmpty()) put("imagens", JSONArray(images))
     }
@@ -51,6 +67,7 @@ data class QuizQuestion(
             title = obj.getString("pergunta"),
             subjects = obj.optJSONArray("temas")?.let { a -> (0 until a.length()).map(a::getString) }.orEmpty(),
             options = obj.getJSONArray("opcoes").let { a -> (0 until a.length()).map(a::getString) },
+            essayKey = if (obj.has("espelho")) obj.getString("espelho") else null,
             answer = obj.getInt("gabarito"),
             explanation = QuestionCommentCodec.read(obj),
             images = obj.optJSONArray("imagens")?.let { a -> (0 until a.length()).mapNotNull { idx -> if (a.isNull(idx)) null else a.optString(idx) } }.orEmpty(),
@@ -61,7 +78,9 @@ data class QuizQuestion(
 }
 
 data class QuestionBank(val id: Long, val name: String, val count: Int)
-data class SavedAnswer(val selected: Int, val correct: Boolean)
+data class SavedAnswer(val selected: Int, val correct: Boolean) {
+    val partial: Boolean get() = selected == EssayGrade.PARTIAL.code
+}
 
 data class BankProgressSummary(
     val bankId: Long,
@@ -229,18 +248,22 @@ object QuestionParser {
             val number = obj.optInt("numero", obj.optInt("number", i + 1))
             val prompt = obj.firstText("pergunta", "enunciado", "question", "text")
             // Não descartar alternativas vazias: isso deslocaria o índice do gabarito.
+            val essay = obj.optString("tipo").equals("discursiva", ignoreCase = true)
             val options = obj.firstArray("opcoes", "alternativas", "options")?.let { arr ->
                 (0 until arr.length()).map { index -> if (arr.isNull(index)) "" else arr.optString(index).trim() }
-            } ?: throw BankFormatException("Questão ${i + 1}: sem alternativas")
-            if (prompt.isEmpty() || options.size !in 2..10 || options.any { it.isEmpty() }) {
+            }.orEmpty()
+            if (prompt.isEmpty() || (if (essay) options.isNotEmpty() else options.size !in 2..10 || options.any { it.isEmpty() })) {
                 throw BankFormatException("Questão ${i + 1}: enunciado vazio, alternativas vazias ou quantidade fora de 2 a 10")
             }
             val subjects = obj.firstArray("temas", "subjects", "topics")?.strings()
                 ?: listOfNotNull(obj.firstText("tema", "assunto", "subject").takeIf(String::isNotEmpty))
             val raw = obj.firstText("gabarito", "resposta", "answer", "correctAnswer")
             val annulled = obj.optBoolean("anulada", false) || raw.equals("ANULADA", ignoreCase = true)
-            val answer = if (annulled) -1 else parseAnswer(raw, options)
-            if (!annulled && answer !in options.indices) {
+            if (essay && !annulled && (obj.opt("gabarito") !is String || raw.isBlank())) {
+                throw BankFormatException("Questão ${i + 1}: informe o espelho textual oficial da discursiva")
+            }
+            val answer = if (annulled || essay) -1 else parseAnswer(raw, options)
+            if (!essay && !annulled && answer !in options.indices) {
                 throw BankFormatException("Questão ${i + 1}: gabarito '${raw}' não reconhecido")
             }
             val images = obj.firstArray("imagens", "images")?.strings().orEmpty()
@@ -268,7 +291,8 @@ object QuestionParser {
                     },
                     images = images,
                     id = QuestionIdentity.fromImport(if (obj.isNull("id")) null else obj.optString("id"), prompt, options),
-                    annulled = annulled
+                    annulled = annulled,
+                    essayKey = if (essay) raw else null
                 )
             )
         }
@@ -393,8 +417,8 @@ object BackupCodec {
                 val ansObj = answersArray.optJSONObject(j) ?: continue
                 val ordinal = ansObj.optInt("ordinal", -1)
                 val selected = ansObj.optInt("selected", -1)
-                if (ordinal in questions.indices && selected in questions[ordinal].options.indices) {
-                    val correct = ansObj.optBoolean("correct", selected == questions[ordinal].answer)
+                if (ordinal in questions.indices && questions[ordinal].acceptsSelection(selected)) {
+                    val correct = ansObj.optBoolean("correct", questions[ordinal].isCorrect(selected))
                     answers.add(BackupAnswerEntry(ordinal, selected, correct))
                 }
             }
@@ -431,10 +455,10 @@ object BackupCodec {
                 if (ordinal !in questions.indices) continue
                 val questionId = if (a.isNull("questionId")) questions[ordinal].id else a.optString("questionId", questions[ordinal].id)
                 val selected = a.optInt("selected", -1)
-                if (questionId !in knownIds || selected !in questions[ordinal].options.indices) continue
+                if (questionId !in knownIds || !questions[ordinal].acceptsSelection(selected)) continue
                 val token = (if (a.isNull("token")) "" else a.optString("token")).takeIf { it.isNotBlank() } ?: continue
                 attempts.add(BackupAttemptEntry(token, questionId, ordinal, selected,
-                    a.optBoolean("correct", selected == questions[ordinal].answer),
+                    a.optBoolean("correct", questions[ordinal].isCorrect(selected)),
                     a.optLong("answeredAt", 0L), a.optInt("elapsedSeconds", 0).coerceAtLeast(0),
                     a.optString("mode", "STUDY")
                 ))
@@ -503,7 +527,7 @@ object QuizStatisticsCalculator {
                     acc.total += 1
                     if (ans != null) {
                         acc.answered += 1
-                        if (ans.correct) acc.correct += 1 else acc.wrong += 1
+                        if (ans.correct) acc.correct += 1 else if (!ans.partial) acc.wrong += 1
                     }
                 }
             }
@@ -643,16 +667,16 @@ class QuizStore(context: Context) : SQLiteOpenHelper(context, "pocketquiz.db", n
 
     fun bankProgressSummaries(): Map<Long, BankProgressSummary> {
         val map = mutableMapOf<Long, BankProgressSummary>()
-        val answerCounts = mutableMapOf<Long, Pair<Int, Int>>()
+        val answerCounts = mutableMapOf<Long, Triple<Int, Int, Int>>()
         readableDatabase.rawQuery(
-            "SELECT bank_id, COUNT(*), SUM(CASE WHEN correct=1 THEN 1 ELSE 0 END) FROM answers GROUP BY bank_id",
+            "SELECT bank_id, COUNT(*), SUM(CASE WHEN correct=1 THEN 1 ELSE 0 END), SUM(CASE WHEN selected=${EssayGrade.PARTIAL.code} THEN 1 ELSE 0 END) FROM answers GROUP BY bank_id",
             null
         ).use { cursor ->
             while (cursor.moveToNext()) {
                 val bankId = cursor.getLong(0)
                 val total = cursor.getInt(1)
                 val correct = cursor.getInt(2)
-                answerCounts[bankId] = total to correct
+                answerCounts[bankId] = Triple(total, correct, cursor.getInt(3))
             }
         }
         val favCounts = mutableMapOf<Long, Int>()
@@ -665,12 +689,12 @@ class QuizStore(context: Context) : SQLiteOpenHelper(context, "pocketquiz.db", n
             }
         }
         (answerCounts.keys + favCounts.keys).forEach { bankId ->
-            val (answered, correct) = answerCounts[bankId] ?: (0 to 0)
+            val (answered, correct, partial) = answerCounts[bankId] ?: Triple(0, 0, 0)
             map[bankId] = BankProgressSummary(
                 bankId = bankId,
                 answeredCount = answered,
                 correctCount = correct,
-                wrongCount = (answered - correct).coerceAtLeast(0),
+                wrongCount = (answered - correct - partial).coerceAtLeast(0),
                 favoriteCount = favCounts[bankId] ?: 0
             )
         }
@@ -722,7 +746,7 @@ class QuizStore(context: Context) : SQLiteOpenHelper(context, "pocketquiz.db", n
             QuizQuestion.fromStoredJson(JSONObject(cursor.getString(0)))
         }
         require(!question.annulled) { "Questão anulada não pode ser respondida" }
-        require(selected in question.options.indices) { "Alternativa inválida" }
+        require(question.acceptsSelection(selected)) { "Alternativa inválida" }
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -1141,7 +1165,7 @@ class QuizStore(context: Context) : SQLiteOpenHelper(context, "pocketquiz.db", n
                     val lastLocal = oldAttemptTimes[ordinal] ?: Long.MAX_VALUE
                     val incomingLast = newAttemptTimes[ordinal] ?: Long.MIN_VALUE
                     if (existing != null && ordinal in oldAnswers && incomingLast <= lastLocal) return@forEach
-                    val corrected = answer.selected == targetQuestions[ordinal].answer
+                    val corrected = targetQuestions[ordinal].isCorrect(answer.selected)
                     db.insertWithOnConflict("answers", null, ContentValues().apply {
                         put("bank_id", targetId); put("ordinal", ordinal)
                         put("selected", answer.selected); put("correct", if (corrected) 1 else 0)
@@ -1163,7 +1187,7 @@ class QuizStore(context: Context) : SQLiteOpenHelper(context, "pocketquiz.db", n
                     val ordinal = targetOrdinal.getOrNull(attempt.ordinal) ?: -1
                     if (ordinal !in targetQuestions.indices) return@forEach
                     val targetQuestion = targetQuestions[ordinal]
-                    if (attempt.selected !in targetQuestion.options.indices) return@forEach
+                    if (!targetQuestion.acceptsSelection(attempt.selected)) return@forEach
                     val before = db.rawQuery(
                         "SELECT 1 FROM answer_attempts WHERE token=? LIMIT 1",
                         arrayOf(attempt.token)
@@ -1171,7 +1195,7 @@ class QuizStore(context: Context) : SQLiteOpenHelper(context, "pocketquiz.db", n
                     if (!before) {
                         insertAttempt(db, AnswerAttempt(
                             attempt.token, targetId, targetQuestion.id, ordinal,
-                            attempt.selected, attempt.selected == targetQuestion.answer,
+                            attempt.selected, targetQuestion.isCorrect(attempt.selected),
                             attempt.answeredAt, attempt.elapsedSeconds.coerceAtLeast(0), attempt.mode
                         ))
                         totalAttempts++

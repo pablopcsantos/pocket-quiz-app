@@ -5,6 +5,11 @@ import br.com.pocketquiz.AppLanguage
 /** Translates only known UI strings. User-provided question content is not machine-translated. */
 object UiTranslations {
     private val known: Map<String, Pair<String, String>> = mapOf(
+        "Sua resposta" to Pair("Your answer", "Tu respuesta"),
+        "Mostrar gabarito" to Pair("Show answer key", "Mostrar respuesta modelo"),
+        "Correta" to Pair("Correct", "Correcta"),
+        "Parcialmente correta" to Pair("Partially correct", "Parcialmente correcta"),
+        "Incorreta" to Pair("Incorrect", "Incorrecta"),
         "PocketQuiz" to Pair("PocketQuiz", "PocketQuiz"),
         "Bancos" to Pair("Banks", "Bancos"),
         "Meus bancos" to Pair("My question banks", "Mis bancos de preguntas"),

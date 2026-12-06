@@ -40,6 +40,8 @@ data class ActiveSessionState(
     val mode: StudyMode,
     val questions: List<SessionQuestion>,
     val position: Int = 0,
+    val writtenResponses: Map<Int, String> = emptyMap(),
+    val openEssayKeys: Set<Int> = emptySet(),
     val draftSelections: Map<Int, Int> = emptyMap(),
     val confirmedOrdinals: Set<Int> = emptySet(),
     val durationSeconds: Int = 0,
@@ -55,6 +57,8 @@ data class SessionSummaryState(
     val bankName: String,
     val mode: StudyMode,
     val questions: List<SessionQuestion>,
+    val writtenResponses: Map<Int, String>,
+    val partialCount: Int,
     val sessionSelections: Map<Int, Int>,
     val correctCount: Int,
     val wrongCount: Int,
@@ -591,11 +595,31 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
         timerJob = null
     }
 
+    fun editWrittenResponse(text: String) {
+        _uiState.update { state ->
+            val session = state.activeSession ?: return@update state
+            val item = session.questions[session.position]
+            if (session.mode == StudyMode.REVIEW || item.ordinal in session.openEssayKeys || item.question.essayKey == null) return@update state
+            state.copy(activeSession = session.copy(writtenResponses = session.writtenResponses + (item.ordinal to text)))
+        }
+    }
+
+    fun revealEssayKey() {
+        _uiState.update { state ->
+            val session = state.activeSession ?: return@update state
+            val ordinal = session.questions[session.position].ordinal
+            if (session.writtenResponses[ordinal].isNullOrBlank()) return@update state
+            state.copy(activeSession = session.copy(openEssayKeys = session.openEssayKeys + ordinal))
+        }
+    }
+
     fun selectOption(optionIndex: Int) {
         _uiState.update { state ->
             val session = state.activeSession ?: return@update state
             val item = session.questions.getOrNull(session.position) ?: return@update state
-            if (session.mode != StudyMode.TIMED_EXAM && item.ordinal in session.confirmedOrdinals) {
+            if (!item.question.acceptsSelection(optionIndex) || session.mode == StudyMode.REVIEW ||
+                (item.question.essayKey != null && item.ordinal !in session.openEssayKeys) ||
+                (session.mode != StudyMode.TIMED_EXAM && item.ordinal in session.confirmedOrdinals)) {
                 return@update state
             }
             state.copy(
@@ -614,7 +638,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
         val item = session.questions.getOrNull(session.position) ?: return
         val selected = session.draftSelections[item.ordinal] ?: return
         if (item.question.annulled || item.ordinal in session.confirmedOrdinals) return
-        val isCorrect = selected == item.question.answer
+        val isCorrect = item.question.isCorrect(selected)
         val answeredAt = System.currentTimeMillis()
         val elapsed = ((answeredAt - session.questionBeganAt) / 1000L).toInt().coerceIn(0, 36000)
 
@@ -658,6 +682,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
                 pendingAnswerSave?.join()
                 val summary = withContext(NonCancellable + Dispatchers.IO) {
                     var correct = 0
+                    var partial = 0
                     var wrong = 0
                     var unanswered = 0
                     val sessionAnswersMap = mutableMapOf<Int, SavedAnswer>()
@@ -671,8 +696,8 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
                         if (sq.question.annulled) return@forEachIndexed
                         val chosen = finalizedSelections[sq.ordinal]
                         if (chosen != null) {
-                            val isCorrect = chosen == sq.question.answer
-                            if (isCorrect) correct++ else wrong++
+                            val isCorrect = sq.question.isCorrect(chosen)
+                            if (isCorrect) correct++ else if (chosen == EssayGrade.PARTIAL.code) partial++ else wrong++
                             sessionAnswersMap[idx] = SavedAnswer(chosen, isCorrect)
                             if (session.mode == StudyMode.TIMED_EXAM) {
                                 store.record(session.bankId, sq.ordinal, chosen, isCorrect,
@@ -689,7 +714,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
                             bankId = session.bankId,
                             bankName = session.bankName,
                             totalQuestions = session.questions.count { !it.question.annulled },
-                            answeredCount = correct + wrong,
+                            answeredCount = correct + partial + wrong,
                             correctCount = correct,
                             durationSeconds = session.durationSeconds,
                             elapsedSeconds = session.elapsedSeconds
@@ -706,6 +731,8 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
                         mode = session.mode,
                         questions = session.questions,
                         sessionSelections = finalizedSelections,
+                        writtenResponses = session.writtenResponses,
+                        partialCount = partial,
                         correctCount = correct,
                         wrongCount = wrong,
                         unansweredCount = unanswered,
@@ -736,7 +763,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
         val filtered = if (onlyWrong) {
             summary.questions.filter { sq ->
                 val chosen = summary.sessionSelections[sq.ordinal]
-                chosen == null || chosen != sq.question.answer
+                chosen == null || !sq.question.isCorrect(chosen)
             }
         } else {
             summary.questions
@@ -753,6 +780,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
                     mode = StudyMode.REVIEW,
                     questions = filtered,
                     position = 0,
+                    writtenResponses = summary.writtenResponses,
                     draftSelections = summary.sessionSelections,
                     confirmedOrdinals = filtered.map { sq -> sq.ordinal }.toSet()
                 )

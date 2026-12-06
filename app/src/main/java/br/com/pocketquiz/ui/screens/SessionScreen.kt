@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import br.com.pocketquiz.ActiveSessionState
+import br.com.pocketquiz.EssayGrade
 import br.com.pocketquiz.SavedAnswer
 import br.com.pocketquiz.SessionSummaryState
 import br.com.pocketquiz.StudyMode
@@ -58,6 +59,8 @@ fun SessionScreen(
     favorites: Set<Int>,
     savedAnswers: Map<Int, SavedAnswer>,
     onSelectOption: (Int) -> Unit,
+    onEditWrittenResponse: (String) -> Unit,
+    onRevealEssayKey: () -> Unit,
     onConfirmAnswer: () -> Unit,
     onGoToPosition: (Int) -> Unit,
     onToggleFavorite: (Int) -> Unit,
@@ -263,6 +266,34 @@ fun SessionScreen(
 
             Spacer(Modifier.height(14.dp))
 
+            val key = question.essayKey
+            if (key != null && !question.annulled) {
+                val draft = session.writtenResponses[item.ordinal].orEmpty()
+                val keyVisible = isRevealed || item.ordinal in session.openEssayKeys
+                if (!isReview || draft.isNotEmpty()) {
+                    OutlinedTextField(
+                        value = draft, onValueChange = onEditWrittenResponse,
+                        readOnly = keyVisible, minLines = 4, modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Sua resposta") }
+                    )
+                }
+                if (!keyVisible) {
+                    Button(onClick = onRevealEssayKey, enabled = draft.isNotBlank()) { Text("Mostrar gabarito") }
+                } else {
+                    Text("Gabarito", style = MaterialTheme.typography.titleMedium)
+                    Text(key, translate = false)
+                    if (question.explanation.isNotBlank()) Text(question.explanation, translate = false)
+                    val grade = EssayGrade.fromCode(currentSelection)
+                    if (grade != null) Text(grade.label)
+                    else if (!isReview) EssayGrade.entries.forEach { choice ->
+                        OutlinedButton(onClick = {
+                            onSelectOption(choice.code)
+                            if (!isExam) onConfirmAnswer()
+                        }) { Text(choice.label) }
+                    }
+                }
+            }
+
             question.options.forEachIndexed { index, option ->
                 val chosen = currentSelection == index
                 val isCorrectOption = !question.annulled && index == question.answer
@@ -304,7 +335,7 @@ fun SessionScreen(
                 }
             }
 
-            AnimatedVisibility(visible = isRevealed || question.annulled) {
+            AnimatedVisibility(visible = (isRevealed && key == null) || question.annulled) {
                 Column(modifier = Modifier.padding(top = 14.dp)) {
                     val hasValidAnswer = !question.annulled && question.answer in question.options.indices
                     val userRight = hasValidAnswer && currentSelection == question.answer
@@ -358,7 +389,7 @@ fun SessionScreen(
                 }
             }
 
-            if (previousSaved != null && !isRevealed && !isExam) {
+            if (previousSaved != null && key == null && !isRevealed && !isExam) {
                 Spacer(Modifier.height(10.dp))
                 Text(
                     "Respondida anteriormente · ${if (previousSaved.correct) "acerto" else "erro"}",
@@ -435,7 +466,7 @@ fun SessionScreen(
                         }
                     }
 
-                    !isRevealed && !question.annulled -> {
+                    !isRevealed && !question.annulled && question.essayKey == null -> {
                         Button(
                             onClick = onConfirmAnswer,
                             enabled = currentSelection >= 0 && !question.annulled,
@@ -526,8 +557,8 @@ fun SessionScreen(
                                 val revealedItem = isReview || (!isExam && sq.ordinal in session.confirmedOrdinals)
                                 val bg = when {
                                     isCurrent -> MaterialTheme.colorScheme.primary
-                                    revealedItem && !sq.question.annulled && chosen == sq.question.answer -> MaterialTheme.colorScheme.secondaryContainer
-                                    revealedItem && !sq.question.annulled && chosen != sq.question.answer -> MaterialTheme.colorScheme.errorContainer
+                                    revealedItem && !sq.question.annulled && sq.question.isCorrect(chosen) -> MaterialTheme.colorScheme.secondaryContainer
+                                    revealedItem && !sq.question.annulled && !sq.question.isCorrect(chosen) -> MaterialTheme.colorScheme.errorContainer
                                     chosen != null -> MaterialTheme.colorScheme.primaryContainer
                                     else -> MaterialTheme.colorScheme.surfaceVariant
                                 }
@@ -700,7 +731,8 @@ fun SessionSummaryScreen(
                     SummaryStatBox("Tempo", formatSeconds(summary.elapsedSeconds), Modifier.weight(1f))
                 }
 
-                if (summary.wrongCount > 0 || summary.unansweredCount > 0) {
+                if (summary.partialCount > 0) Text("${summary.partialCount} · " + uiString("Parcialmente correta"))
+                if (summary.wrongCount + summary.partialCount + summary.unansweredCount > 0) {
                     Text(
                         "${summary.wrongCount} erro(s) · ${summary.unansweredCount} não respondida(s)",
                         style = MaterialTheme.typography.bodySmall,
@@ -710,7 +742,7 @@ fun SessionSummaryScreen(
             }
         }
 
-        if (summary.wrongCount > 0 || summary.unansweredCount > 0) {
+        if (summary.wrongCount + summary.partialCount + summary.unansweredCount > 0) {
             Button(
                 onClick = onReviewWrong,
                 modifier = Modifier
@@ -720,7 +752,7 @@ fun SessionSummaryScreen(
             ) {
                 Icon(Icons.Filled.Refresh, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Revisar erradas (${summary.wrongCount + summary.unansweredCount})")
+                Text(uiString("Revisar questões") + " (${summary.wrongCount + summary.partialCount + summary.unansweredCount})")
             }
         }
 

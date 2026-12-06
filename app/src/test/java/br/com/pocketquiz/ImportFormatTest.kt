@@ -8,6 +8,23 @@ import org.junit.Test
 import java.io.File
 
 class ImportFormatTest {
+    @Test fun writtenQuestionKeepsItsKeyAndThreeGrades() {
+        val key = "Item 1: resposta.\nItem 2: justificativa."
+        val json = org.json.JSONObject().put("tipo", "discursiva").put("pergunta", "Justifique.").put("gabarito", key)
+        val q = QuestionParser.parse("[$json]").single()
+        assertEquals(key, q.essayKey)
+        assertTrue(q.options.isEmpty())
+        assertEquals(q, QuizQuestion.fromStoredJson(q.toJson()))
+        assertEquals(q, QuestionParser.parse("[${q.toPortableJson()}]").single())
+        EssayGrade.entries.forEach { grade ->
+            assertTrue(q.acceptsSelection(grade.code))
+            assertEquals(grade == EssayGrade.CORRECT, q.isCorrect(grade.code))
+        }
+        assertFalse(q.acceptsSelection(0))
+        assertFalse(q.acceptsSelection(-1))
+        json.put("gabarito", "   ")
+        assertThrows(BankFormatException::class.java) { QuestionParser.parse("[$json]") }
+    }
     @Test fun importedBankTitleExcludesExtensionAndSeparatesHyphens() {
         assertEquals("ses - df - 2024 - r1", ImportedBankName.fromFile("ses-df-2024-r1.json", "opaque-id"))
         assertEquals("UEPA Neurologia", ImportedBankName.fromFile("UEPA Neurologia.json"))

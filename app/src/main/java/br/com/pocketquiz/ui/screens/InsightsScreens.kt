@@ -395,7 +395,7 @@ fun FavoritesScreen(
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            val statusLabel = item.answer?.let { uiString(if (it.correct) "Acerto" else "Erro") }
+                            val statusLabel = item.answer?.let { uiString(if (it.partial) "Parcialmente correta" else if (it.correct) "Acerto" else "Erro") }
                             val meta = buildString {
                                 if (item.question.subjects.isNotEmpty()) append(item.question.subjects.joinToString(", "))
                                 if (statusLabel != null) {
