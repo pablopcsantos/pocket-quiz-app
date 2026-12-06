@@ -38,12 +38,6 @@ En la **primera apertura**, si la biblioteca local está vacía, la aplicación 
 
 Este es el **único banco de importación automática**. Antes de redistribuir exámenes reales, deben verificarse los derechos aplicables.
 
-## Catálogo descargable de bancos
-
-El directorio [**bancos-de-questoes/**](bancos-de-questoes/) contiene **15 bancos JSON estandarizados** de HRPP, SES-DF y SUS-BA. Pueden descargarse e importarse individualmente. **No se incluyen automáticamente en el APK**; el banco de ejemplo HRPP 2024 se conserva sin cambios.
-
-El [catálogo de bancos](bancos-de-questoes/README.md) detalla cantidades, imágenes/comentarios, preguntas anuladas y posibles duplicados. Obtener archivos puede requerir Internet, pero **importar archivos ya guardados en el dispositivo y utilizarlos después no lo requiere**.
-
 ## Historial de respuestas, revisión espaciada y protección de datos
 
 La aplicación registra **cada intento de respuesta** (fecha, alternativa, acierto, modo y tiempo) sin sobrescribir los intentos anteriores. Las **Estadísticas** incluyen evolución diaria y tiempo promedio por tema. El filtro **Revisões de hoje** reúne las preguntas pendientes de revisión. Los aciertos siguen intervalos progresivos de 1, 3, 7, 14, 30, 60 y 120 días; los errores reinician el intervalo.

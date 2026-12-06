@@ -126,4 +126,3 @@ Antes de entregar, a IA deve fazer **internamente e de forma completa** as segui
 ## Documentação complementar
 
 - [Formato de importação do PocketQuiz](FORMATO-DE-BANCOS.md)
-- [Bancos disponíveis](../bancos-de-questoes/README.md)

@@ -40,12 +40,6 @@ A carga é controlada por uma preferência local e ocorre **uma única vez após
 
 > O exemplo é a **única exceção** à regra de importação pelo usuário. Bancos adicionais não são buscados, baixados ou instalados sem uma ação explícita. Para redistribuir questões reais, confirme os respectivos direitos autorais.
 
-## Catálogo de bancos disponíveis para download
-
-A pasta [**bancos-de-questoes/**](bancos-de-questoes/) contém **15 bancos JSON padronizados** enviados para o projeto (HRPP, SES-DF e SUS-BA, de diferentes anos). Eles ficam disponíveis para download individual e importação manual no aplicativo: **não são adicionados automaticamente ao APK**. O banco HRPP 2024 já incorporado anteriormente como **exemplo inicial** foi mantido intacto.
-
-O [índice dos bancos](bancos-de-questoes/README.md) informa quantidades, imagens, comentários, questões anuladas e eventuais duplicidades. A obtenção dos JSON pode exigir rede, mas o estudo e a importação de arquivos já armazenados no telefone funcionam offline.
-
 ## Histórico, revisão espaçada e segurança dos dados
 
 O aplicativo passou a registrar **cada tentativa de resposta** (data, alternativa, acerto, modo e tempo), sem substituir as tentativas anteriores. A aba **Estatísticas** apresenta evolução por dia e tempo médio por assunto. O filtro **Revisões de hoje** reúne questões cujo prazo de revisão chegou, com intervalos progressivos de 1, 3, 7, 14, 30, 60 e 120 dias após acertos; erros reiniciam o intervalo.

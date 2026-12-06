@@ -38,12 +38,6 @@ On the **first launch**, if the local library is empty, the app imports **HRPP 2
 
 This example is the **only exception** to user-initiated imports. Distribution rights for actual examinations and accompanying materials should be checked before sharing.
 
-## Downloadable question-bank catalog
-
-The [**bancos-de-questoes/**](bancos-de-questoes/) directory contains **15 standardized JSON banks** from HRPP, SES-DF, and SUS-BA. Users can download and import any bank individually. These catalog files **are not automatically packaged in the APK**. The included HRPP 2024 example remains unchanged.
-
-See the [bank catalog](bancos-de-questoes/README.md) for question counts, available images/comments, annulled questions, and potential duplicates. Internet may be required to obtain the files, **but not to import a file already saved on the device or study its questions**.
-
 ## Answer history, spaced review and data safety
 
 The app now records **each answer attempt** (date, selected choice, correctness, mode and time), rather than only the latest answer. **Statistics** include daily progress and average answer time by topic. The **Revisões de hoje** (Today's reviews) filter selects questions due for revision. Correct answers progressively move through 1, 3, 7, 14, 30, 60 and 120-day intervals; errors reset the interval.
