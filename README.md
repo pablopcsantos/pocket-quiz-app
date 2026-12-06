@@ -97,6 +97,8 @@ Para compatibilidade com bancos legados, também são lidos objetos contendo tex
 
 Leia a referência completa em [docs/FORMATO-DE-BANCOS.md](docs/FORMATO-DE-BANCOS.md).
 
+**Auditar bancos importáveis:** use o [prompt de auditoria de fidelidade e gabaritos](docs/PROMPT-AUDITAR-BANCOS-DE-QUESTOES.md) para confrontar o JSON com a prova e o gabarito definitivo, incluindo questões discursivas e anuladas.
+
 **Criar seu próprio banco com uma IA:** consulte o [prompt público para transcrever uma prova e conferir o gabarito definitivo](docs/PROMPT-CRIAR-BANCOS-DE-QUESTOES.md). As questões anuladas são preservadas e marcadas no aplicativo; comentários não fornecidos permanecem vazios.
 
 ## Estudo, simulados e acompanhamento

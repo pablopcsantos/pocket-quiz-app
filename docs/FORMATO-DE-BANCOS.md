@@ -113,3 +113,7 @@ O código do app não solicita permissão `INTERNET` e não baixa imagens nem ar
 ## Criar um banco a partir de prova e gabarito
 
 Use o [prompt público de extração, conferência e validação](PROMPT-CRIAR-BANCOS-DE-QUESTOES.md) com uma IA e forneça as versões corretas do caderno e do gabarito definitivo. O prompt exige preservar todas as questões, inclusive anuladas, e deixar comentários sem fonte em branco.
+
+## Auditar bancos já existentes
+
+Para conferir questões, alternativas, figuras, tabelas, anuladas, espelhos discursivos e gabaritos diretamente com as fontes oficiais, use o [prompt de auditoria de bancos](PROMPT-AUDITAR-BANCOS-DE-QUESTOES.md). A auditoria não deve alterar o banco sem solicitação.
