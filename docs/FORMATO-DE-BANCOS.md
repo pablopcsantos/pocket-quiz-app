@@ -14,7 +14,8 @@ O PocketQuiz importa arquivos JSON UTF-8 **sem conexão com a Internet** via sel
     "opcoes": ["Alternativa A", "Alternativa B", "Alternativa C", "Alternativa D", "Alternativa E"],
     "gabarito": "Opção C",
     "comentario": "Comentário opcional do professor.",
-    "imagens": []
+    "imagens": [],
+    "imagensComentario": []
   }
 ]
 ```
@@ -61,6 +62,17 @@ Campos aceitos como entrada: `comentario`, `comentário`, `comentarios`, `coment
 Para importar bancos antigos, objetos como `{"texto":"Análise","autor":"Professor A"}` são convertidos para um só comentário com atribuição no texto. Listas históricas de comentários também são consolidadas em **um único campo textual**; campos de explicação e comentário simultâneos e distintos são concatenados, evitando perda de informação na migração. Bancos novos **não devem usar listas**.
 
 O campo é apresentado **após a confirmação da resposta**, ou **na revisão de simulados após sua entrega**. Questões sem comentário não mostram uma seção vazia. **Se a prova não tiver comentário de origem, utilize `"comentario": ""`; não produza explicações clínicas automaticamente nem adicione notas sobre o gabarito neste campo.** O valor vazio é válido no importador, no armazenamento e na exportação.
+
+## Imagens nos comentários (a partir da versão 0.1.3)
+
+O JSON aceita dois arrays independentes de figuras, sem conexão com a Internet:
+
+- `imagens`: figuras, exames e tabelas do **enunciado**, visíveis durante a resolução.
+- `imagensComentario`: figuras e tabelas dos **comentários**, exibidas somente depois de revelado o gabarito.
+
+O texto do campo único `comentario` deve conter `[Imagem 1 do comentário]`, `[Imagem 2 do comentário]` etc. (em linhas próprias) para indicar a posição das imagens na sequência. O número corresponde ao índice de `imagensComentario` começando em 1. A importação verifica os marcadores, a ordem e os Data URI Base64, rejeitando dados inválidos. Os comentários permanecem texto com as imagens intercaladas e permitem ampliar as figuras. As imagens são preservadas também no SQLite, na exportação do banco e no backup completo. Bancos anteriores que não possuam `imagensComentario` continuam válidos.
+
+As questões excluídas do cálculo oficial por critérios estatísticos/TRI **não** possuem classificação especial no PocketQuiz: se tiverem um gabarito utilizável, são tratadas como questões válidas. O app não suporta campo nem tag `desconsiderada`. A tag `Anulada` fica reservada a questões com erro factual objetivo confirmado; não é gerada automaticamente por critérios estatísticos.
 
 ## Identidade estável e questões anuladas
 
