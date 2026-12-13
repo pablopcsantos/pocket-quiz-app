@@ -53,6 +53,41 @@ fun formatSeconds(totalSeconds: Int): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
 }
 
+private val COMMENT_IMAGE_MARKER = Regex("""\[Imagem (\d+) do comentário\]""")
+
+/** Exibe texto e figuras na sequência original, sem antecipar as imagens do comentário. */
+@Composable
+private fun CommentWithFigures(
+    comment: String,
+    images: List<String>,
+    onImageClick: (String) -> Unit,
+) {
+    val markers = remember(comment) { COMMENT_IMAGE_MARKER.findAll(comment).toList() }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        var cursor = 0
+        markers.forEach { marker ->
+            val before = comment.substring(cursor, marker.range.first).trim('\n', '\r')
+            if (before.isNotBlank()) {
+                Text(before, translate = false, style = MaterialTheme.typography.bodyMedium)
+            }
+            val index = marker.groupValues[1].toIntOrNull()?.minus(1)
+            if (index != null && index in images.indices) {
+                val image = images[index]
+                QuestionImage(
+                    source = image,
+                    onClick = { onImageClick(image) },
+                    description = "Imagem do comentário"
+                )
+            }
+            cursor = marker.range.last + 1
+        }
+        val after = comment.substring(cursor).trim('\n', '\r')
+        if (after.isNotBlank()) {
+            Text(after, translate = false, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
 @Composable
 fun SessionScreen(
     session: ActiveSessionState,
@@ -282,7 +317,13 @@ fun SessionScreen(
                 } else {
                     Text("Gabarito", style = MaterialTheme.typography.titleMedium)
                     Text(key, translate = false)
-                    if (question.explanation.isNotBlank()) Text(question.explanation, translate = false)
+                    if (question.explanation.isNotBlank() || question.commentImages.isNotEmpty()) {
+                        CommentWithFigures(
+                            comment = question.explanation,
+                            images = question.commentImages,
+                            onImageClick = { zoomedImage = it }
+                        )
+                    }
                     val grade = EssayGrade.fromCode(currentSelection)
                     if (grade != null) Text(grade.label)
                     else if (!isReview) EssayGrade.entries.forEach { choice ->
@@ -375,14 +416,25 @@ fun SessionScreen(
                                     fontWeight = FontWeight.Medium
                                 )
                             }
-                            if (question.explanation.isNotBlank()) {
+                            if (question.explanation.isNotBlank() || question.commentImages.isNotEmpty()) {
                                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                                 Text(
                                     "Comentário",
                                     style = MaterialTheme.typography.labelLarge,
                                     modifier = Modifier.testTag("question_comment")
                                 )
-                                Text(question.explanation, translate = false, style = MaterialTheme.typography.bodyMedium)
+                                if (question.annulled) {
+                                    Text(
+                                        "Questão anulada: comentários de terceiros podem citar o gabarito preliminar.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                CommentWithFigures(
+                                    comment = question.explanation,
+                                    images = question.commentImages,
+                                    onImageClick = { zoomedImage = it }
+                                )
                             }
                         }
                     }
@@ -848,6 +900,7 @@ fun QuestionImage(
     source: String,
     zoomed: Boolean = false,
     onClick: (() -> Unit)? = null,
+    description: String = "Imagem da questão",
 ) {
     val bitmap = remember(source) {
         runCatching {
@@ -859,7 +912,7 @@ fun QuestionImage(
         Spacer(Modifier.height(12.dp))
         Image(
             bitmap = bitmap,
-            contentDescription = uiString("Imagem da questão"),
+            contentDescription = description,
             modifier = Modifier
                 .fillMaxWidth()
                 .then(if (zoomed) Modifier.fillMaxHeight(0.85f) else Modifier.heightIn(max = 320.dp))

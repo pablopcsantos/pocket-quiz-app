@@ -28,6 +28,7 @@ data class QuizQuestion(
     val id: String = QuestionIdentity.forContent(title, options),
     val annulled: Boolean = false,
     val essayKey: String? = null,
+    val commentImages: List<String> = emptyList(),
 ) {
     fun acceptsSelection(selected: Int): Boolean = !annulled &&
         (if (essayKey != null) EssayGrade.fromCode(selected) != null else selected in options.indices)
@@ -46,6 +47,7 @@ data class QuizQuestion(
         if (essayKey != null) put("espelho", essayKey)
         put("comentario", explanation)
         put("imagens", JSONArray(images))
+        put("imagensComentario", JSONArray(commentImages))
     }
 
     fun toPortableJson(): JSONObject = JSONObject().apply {
@@ -59,6 +61,7 @@ data class QuizQuestion(
         put("gabarito", if (annulled) "ANULADA" else essayKey ?: "Opção ${'A' + answer}")
         if (explanation.isNotBlank()) put("comentario", explanation)
         if (images.isNotEmpty()) put("imagens", JSONArray(images))
+        if (commentImages.isNotEmpty()) put("imagensComentario", JSONArray(commentImages))
     }
 
     companion object {
@@ -71,6 +74,7 @@ data class QuizQuestion(
             answer = obj.getInt("gabarito"),
             explanation = QuestionCommentCodec.read(obj),
             images = obj.optJSONArray("imagens")?.let { a -> (0 until a.length()).mapNotNull { idx -> if (a.isNull(idx)) null else a.optString(idx) } }.orEmpty(),
+            commentImages = obj.optJSONArray("imagensComentario")?.let { a -> (0 until a.length()).mapNotNull { idx -> if (a.isNull(idx)) null else a.optString(idx) } }.orEmpty(),
             id = QuestionIdentity.fromImport(if (obj.isNull("id")) null else obj.optString("id"), obj.getString("pergunta"), obj.getJSONArray("opcoes").let { a -> (0 until a.length()).map(a::getString) }),
             annulled = obj.optBoolean("anulada", false)
         )
@@ -267,15 +271,36 @@ object QuestionParser {
                 throw BankFormatException("Questão ${i + 1}: gabarito '${raw}' não reconhecido")
             }
             val images = obj.firstArray("imagens", "images")?.strings().orEmpty()
-            images.forEach {
-                if (!it.startsWith("data:image/png;base64,") && !it.startsWith("data:image/jpeg;base64,") &&
-                    !it.startsWith("data:image/webp;base64,")) {
-                    throw BankFormatException("Questão ${i + 1}: imagem deve ser Base64 PNG, JPEG ou WebP")
+            val commentArray = obj.optJSONArray("imagensComentario")
+            if (obj.has("imagensComentario") && commentArray == null) {
+                throw BankFormatException("Questão ${i + 1}: imagensComentario deve ser uma lista")
+            }
+            // Não descartar elementos vazios: isso deslocaria as referências do comentário.
+            val commentImages = commentArray?.let { array ->
+                (0 until array.length()).map { idx -> if (array.isNull(idx)) "" else array.optString(idx) }
+            }.orEmpty()
+            for ((field, sources) in listOf("imagens" to images, "imagensComentario" to commentImages)) {
+                sources.forEach { source ->
+                    if (!source.startsWith("data:image/png;base64,") &&
+                        !source.startsWith("data:image/jpeg;base64,") &&
+                        !source.startsWith("data:image/webp;base64,")) {
+                        throw BankFormatException("Questão ${i + 1}: $field deve conter Base64 PNG, JPEG ou WebP")
+                    }
+                    val encoded = source.substringAfter(",")
+                    if (encoded.length > 8_000_000) throw BankFormatException("Questão ${i + 1}: imagem de $field muito grande")
+                    try { Base64.getMimeDecoder().decode(encoded) }
+                    catch (_: Exception) { throw BankFormatException("Questão ${i + 1}: Base64 inválido em $field") }
                 }
-                val encoded = it.substringAfter(",")
-                if (encoded.length > 8_000_000) throw BankFormatException("Questão ${i + 1}: imagem muito grande")
-                try { Base64.getMimeDecoder().decode(encoded) }
-                catch (_: Exception) { throw BankFormatException("Questão ${i + 1}: Base64 inválido") }
+            }
+            val comment = try {
+                QuestionCommentCodec.read(obj)
+            } catch (e: BankFormatException) {
+                throw BankFormatException("Questão ${i + 1}: ${e.message}")
+            }
+            val markers = Regex("""\[Imagem (\d+) do comentário\]""").findAll(comment)
+                .map { it.groupValues[1].toInt() }.toList()
+            if (markers != (1..commentImages.size).toList()) {
+                throw BankFormatException("Questão ${i + 1}: marcadores do comentário não correspondem a imagensComentario")
             }
             parsed.add(
                 QuizQuestion(
@@ -284,12 +309,9 @@ object QuestionParser {
                     subjects = subjects,
                     options = options,
                     answer = answer,
-                    explanation = try {
-                        QuestionCommentCodec.read(obj)
-                    } catch (e: BankFormatException) {
-                        throw BankFormatException("Questão ${i + 1}: ${e.message}")
-                    },
+                    explanation = comment,
                     images = images,
+                    commentImages = commentImages,
                     id = QuestionIdentity.fromImport(if (obj.isNull("id")) null else obj.optString("id"), prompt, options),
                     annulled = annulled,
                     essayKey = if (essay) raw else null

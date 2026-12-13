@@ -111,6 +111,45 @@ class ImportFormatTest {
         }
     }
 
+    @Test fun commentImagesSurviveImportStorageExportAndBackup() {
+        val png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/MqkAAAAASUVORK5CYII="
+        val source = org.json.JSONObject()
+            .put("numero", 3)
+            .put("pergunta", "Questão com fluxograma")
+            .put("opcoes", org.json.JSONArray(listOf("A", "B")))
+            .put("gabarito", "Opção A")
+            .put("comentario", "Observe o fluxograma:\n\n[Imagem 1 do comentário]\n\nConduta.")
+            .put("imagensComentario", org.json.JSONArray(listOf(png)))
+        val parsed = QuestionParser.parse("[" + source + "]").single()
+        assertEquals(listOf(png), parsed.commentImages)
+        assertEquals(parsed.commentImages, QuizQuestion.fromStoredJson(parsed.toJson()).commentImages)
+        assertEquals(parsed.commentImages, QuestionParser.parse("[" + parsed.toPortableJson() + "]").single().commentImages)
+        assertEquals(parsed.commentImages, QuestionParser.parse(BackupCodec.encodeQuestionsOnly(listOf(parsed))).single().commentImages)
+        val backup = BackupCodec.encodeFullBackup(
+            BackupPayload(1, 0, listOf(BackupBankEntry("Teste", 0, listOf(parsed), emptyList(), emptyList(), emptyList())))
+        )
+        assertEquals(parsed.commentImages, BackupCodec.decodeFullBackup(backup).banks.single().questions.single().commentImages)
+    }
+
+    @Test fun commentImageMarkersAreValidatedWithoutBreakingLegacyBanks() {
+        val png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/MqkAAAAASUVORK5CYII="
+        val source = org.json.JSONObject()
+            .put("pergunta", "Pergunta")
+            .put("opcoes", org.json.JSONArray(listOf("A", "B")))
+            .put("gabarito", "Opção A")
+            .put("comentario", "[Imagem 2 do comentário]")
+            .put("imagensComentario", org.json.JSONArray(listOf(png)))
+        assertThrows(BankFormatException::class.java) { QuestionParser.parse("[" + source + "]") }
+        source.put("comentario", "[Imagem 1 do comentário]")
+        source.put("imagensComentario", org.json.JSONArray(listOf("https://example.org/image.png")))
+        assertThrows(BankFormatException::class.java) { QuestionParser.parse("[" + source + "]") }
+        source.remove("imagensComentario")
+        source.put("comentario", "Comentário sem imagens")
+        val legacy = QuestionParser.parse("[" + source + "]").single()
+        assertTrue(legacy.commentImages.isEmpty())
+        assertFalse(legacy.toPortableJson().has("desconsiderada"))
+    }
+
     @Test fun userImportSampleParsesCleanly() {
         val file = listOf(
             File("samples/exemplo-ficticio.json"),

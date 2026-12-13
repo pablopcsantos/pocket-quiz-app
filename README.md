@@ -166,3 +166,7 @@ O **PocketQuiz** é um aplicativo móvel Android desenvolvido de forma independe
 O desenvolvimento contou com ferramentas de inteligência artificial generativa como recurso auxiliar, permanecendo sob responsabilidade do autor a **concepção, implementação, integração e verificação** do projeto. A utilização de IA não implica autoria do software por essas ferramentas.
 
 Currículo Lattes: [http://lattes.cnpq.br/9500873674712528](http://lattes.cnpq.br/9500873674712528)
+
+### Imagens nos comentários (versão 0.1.3)
+
+Além do campo `imagens` (figuras do enunciado), o PocketQuiz aceita `imagensComentario` (Data URI Base64 PNG/JPEG/WebP). Cada figura do comentário deve ser indicada no texto com `[Imagem 1 do comentário]`, `[Imagem 2 do comentário]` etc., na ordem em que deve aparecer. Essas imagens ficam ocultas até a revelação do gabarito, podem ser ampliadas e são preservadas no armazenamento, na exportação e nos backups. Bancos antigos sem esse campo continuam compatíveis. Não existe classificação de questão “desconsiderada” ou pontuação pela TRI no app: questões com gabarito permanecem válidas, e somente `anulada: true` com `gabarito: "ANULADA"` ativa a tag **Anulada** e desabilita a pontuação.
