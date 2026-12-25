@@ -16,6 +16,10 @@ A interface pode ser apresentada em **português, inglês ou espanhol**, selecio
 
 **Atualizações de APKs de teste:** para instalar uma versão sobre outra sem desinstalar, ambas precisam usar o mesmo certificado de assinatura. Consulte [ASSINATURA-E-DADOS.md](docs/ASSINATURA-E-DADOS.md).
 
+## Importação de bancos versão 2
+
+A partir da versão 0.2.0, o PocketQuiz também lê bancos ResStudy com alternativas estruturadas, questões anuladas e filtros por área, tema e etiquetas. Veja o [formato dos bancos](docs/FORMATO-DE-BANCOS.md).
+
 ## Funcionalidades
 
 | Área | Disponível no código |

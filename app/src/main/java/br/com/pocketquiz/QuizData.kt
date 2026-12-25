@@ -235,9 +235,11 @@ object QuestionParser {
             if (trimmed.startsWith("[")) JSONArray(trimmed)
             else {
                 val root = JSONObject(trimmed)
-                root.optJSONArray("questoes") ?: root.optJSONArray("questions")
+                val items = root.optJSONArray("questoes") ?: root.optJSONArray("questions")
                     ?: root.optJSONArray("items")
                     ?: throw BankFormatException("Objeto JSON sem campo questoes, questions ou items")
+                if (root.optInt("versao", 0) == 2) BankV2.normalize(root, items)
+                items
             }
         } catch (e: BankFormatException) {
             throw e

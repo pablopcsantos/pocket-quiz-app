@@ -2,6 +2,14 @@
 
 O PocketQuiz importa arquivos JSON UTF-8 **sem conexão com a Internet** via seletor de documentos Android. Bancos são armazenados na base privada SQLite do aplicativo.
 
+## Bancos versão 2 (ResStudy)
+
+Importe diretamente o objeto com `versao` igual a 2 e a lista `questoes`. Cada questão objetiva contém `enunciado` e de 2 a 10 objetos em `alternativas`, com `letra`, `texto` e `correta` booleana. As letras precisam ser consecutivas a partir de A, em qualquer ordem. Uma única alternativa deve estar correta, exceto quando `anulada` for verdadeira. Questões anuladas mantêm seus comentários e ficam fora da pontuação.
+
+O app reúne `grande_area`, `tema_principal`, `temas_secundarios` e `etiquetas` nos filtros. Quando houver `contexto_ref`, o item correspondente em `contextos` fornece texto e imagens antes do enunciado. Use `imagens` no enunciado e `imagens_comentario` no comentário, seguindo as regras de Base64 e marcadores abaixo.
+
+A importação converte os dados para o formato interno. O nome vem do arquivo. A exportação padrão preserva os dados de estudo sem reconstruir a taxonomia, os metadados editoriais ou a estrutura original da prova. Guarde o JSON de origem para edição.
+
 ## Formato legado HRPP (compatível)
 
 ```json
